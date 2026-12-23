@@ -230,6 +230,14 @@ function App() {
   const [events, setEvents] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [devices, setDevices] = useState([]);
+  const [intrusionMac, setIntrusionMac] = useState("");
+  const [intrusionCameras, setIntrusionCameras] = useState([]);
+  const [intrusionCameraId, setIntrusionCameraId] = useState("");
+  const [intrusionRules, setIntrusionRules] = useState(null);
+  const [intrusionZone, setIntrusionZone] = useState([0.05, 0.05, 0.95, 0.95]);
+  const [intrusionZoneDirty, setIntrusionZoneDirty] = useState(false);
+  const [intrusionStatus, setIntrusionStatus] = useState("");
+  const [intrusionBusy, setIntrusionBusy] = useState(false);
   const [accountSubscription, setAccountSubscription] = useState(null);
   const [beneficiaries, setBeneficiaries] = useState([]);
   const [beneficiaryEmail, setBeneficiaryEmail] = useState("");
@@ -239,6 +247,7 @@ function App() {
   const [macFilterInput, setMacFilterInput] = useState("");
   const [classFilterInput, setClassFilterInput] = useState("");
   const [pricing, setPricing] = useState({});
+  const [serviceCatalog, setServiceCatalog] = useState([]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentMac, setPaymentMac] = useState("");
   const [paymentClasses, setPaymentClasses] = useState([]);
@@ -431,6 +440,124 @@ function App() {
 
   refreshDashboardRef.current = refreshDashboard;
 
+  useEffect(() => {
+    if (!isOwner || !devices.length) {
+      setIntrusionMac("");
+      return;
+    }
+    setIntrusionMac((current) =>
+      devices.some((device) => device.mac_address === current)
+        ? current
+        : devices[0].mac_address
+    );
+  }, [devices, isOwner]);
+
+  useEffect(() => {
+    if (!user || !selectedAccountId || !isOwner || !intrusionMac) {
+      setIntrusionCameras([]);
+      setIntrusionCameraId("");
+      setIntrusionRules(null);
+      return undefined;
+    }
+    let active = true;
+    Promise.all([
+      api(scopedPath(`/api/cameras?mac_address=${encodeURIComponent(intrusionMac)}`, selectedAccountId)),
+      api(scopedPath(`/api/rules?mac_address=${encodeURIComponent(intrusionMac)}`, selectedAccountId)),
+    ])
+      .then(([cameraData, rulesData]) => {
+        if (!active) return;
+        const cameras = cameraData.cameras || [];
+        const saved = rulesData.rules?.intrusion || {};
+        setIntrusionCameras(cameras);
+        setIntrusionCameraId((current) =>
+          cameras.some((camera) => camera.camera_id === current)
+            ? current
+            : cameras[0]?.camera_id || ""
+        );
+        setIntrusionRules({
+          default_restricted_zone: saved.default_restricted_zone || [0.05, 0.05, 0.95, 0.95],
+          schedule: {
+            enabled: saved.schedule?.enabled !== false,
+            always_active: saved.schedule?.always_active === true,
+            start_time: saved.schedule?.start_time || "22:00",
+            end_time: saved.schedule?.end_time || "06:00",
+            days: saved.schedule?.days || [0, 1, 2, 3, 4, 5, 6],
+            timezone: saved.schedule?.timezone || "Asia/Kolkata",
+          },
+          cameras: saved.cameras || {},
+        });
+        setIntrusionZoneDirty(false);
+        setIntrusionStatus("");
+      })
+      .catch((error) => {
+        if (active) setIntrusionStatus(error.message || "Could not load intrusion settings.");
+      });
+    return () => { active = false; };
+  }, [user, selectedAccountId, isOwner, intrusionMac]);
+
+  useEffect(() => {
+    if (!intrusionRules || intrusionZoneDirty) return;
+    const cameraZone = intrusionRules.cameras?.[intrusionCameraId]?.restricted_zone;
+    setIntrusionZone(cameraZone || intrusionRules.default_restricted_zone || [0.05, 0.05, 0.95, 0.95]);
+  }, [intrusionRules, intrusionCameraId, intrusionZoneDirty]);
+
+  async function saveIntrusionSettings(event) {
+    event.preventDefault();
+    if (!intrusionRules || !intrusionMac) return;
+    if (
+      intrusionZone.length !== 4 ||
+      intrusionZone.some((value) => !Number.isFinite(value) || value < 0 || value > 1) ||
+      intrusionZone[0] >= intrusionZone[2] ||
+      intrusionZone[1] >= intrusionZone[3]
+    ) {
+      setIntrusionStatus("The rectangle must have valid bounds: left < right and top < bottom.");
+      return;
+    }
+    setIntrusionBusy(true);
+    setIntrusionStatus("");
+    const cameras = { ...intrusionRules.cameras };
+    if (intrusionCameraId) {
+      cameras[intrusionCameraId] = {
+        ...(cameras[intrusionCameraId] || {}),
+        restricted_zone: intrusionZone,
+      };
+    }
+    const updated = {
+      ...intrusionRules,
+      default_restricted_zone: intrusionCameraId
+        ? intrusionRules.default_restricted_zone
+        : intrusionZone,
+      schedule: {
+        ...intrusionRules.schedule,
+        enabled: true,
+        days: [0, 1, 2, 3, 4, 5, 6],
+      },
+      cameras,
+    };
+    try {
+      await api(scopedPath(`/api/rules?mac_address=${encodeURIComponent(intrusionMac)}`, selectedAccountId), {
+        method: "PUT",
+        body: JSON.stringify({ mac_address: intrusionMac, rules: { intrusion: updated } }),
+      });
+      setIntrusionRules(updated);
+      setIntrusionZoneDirty(false);
+      setIntrusionStatus("Intrusion settings saved. The edge app will deliver the updated rules to cloud inference when it refreshes its assignment.");
+    } catch (error) {
+      setIntrusionStatus(error.message || "Unable to save intrusion settings.");
+    } finally {
+      setIntrusionBusy(false);
+    }
+  }
+
+  function updateIntrusionZoneCoordinate(index, percentValue) {
+    const parsed = Number(percentValue);
+    if (!Number.isFinite(parsed)) return;
+    setIntrusionZone((current) => current.map((value, coordinate) =>
+      coordinate === index ? Math.max(0, Math.min(100, parsed)) / 100 : value
+    ));
+    setIntrusionZoneDirty(true);
+  }
+
   const loadSession = useCallback(async () => {
     setAuthError("");
     const session = await api("/api/auth/me");
@@ -455,6 +582,7 @@ function App() {
       .then(async ([pricingData, session]) => {
         if (!active) return;
         setPricing(pricingData.class_pricing_inr || {});
+        setServiceCatalog(pricingData.services || []);
         if (session.user?.role === "admin") {
           await api("/api/auth/logout", { method: "POST" }).catch(() => {});
           throw new Error(
@@ -1059,6 +1187,122 @@ function App() {
         </section>
 
         {isOwner && (
+          <section className="panel" id="intrusion-settings">
+            <div className="panel-heading">
+              <div>
+                <p className="eyebrow">DETECTION CONFIGURATION</p>
+                <h2>Intrusion zone and schedule</h2>
+                <p className="panel-description">
+                  Settings are saved per edge device and applied by cloud inference. For visual zone drawing, use the live preview in the C# edge app; these fields edit the same normalized rectangle.
+                </p>
+              </div>
+            </div>
+            <form className="form-stack" onSubmit={saveIntrusionSettings}>
+              <div className="form-row">
+                <label>
+                  Edge device
+                  <select
+                    value={intrusionMac}
+                    onChange={(event) => setIntrusionMac(event.target.value)}
+                    required
+                  >
+                    {devices.map((device) => (
+                      <option key={device.mac_address} value={device.mac_address}>
+                        {device.device_name || device.mac_address} · {device.mac_address}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Camera
+                  <select
+                    value={intrusionCameraId}
+                    onChange={(event) => {
+                      setIntrusionZoneDirty(false);
+                      setIntrusionCameraId(event.target.value);
+                    }}
+                  >
+                    {!intrusionCameras.length && <option value="">Default zone (all cameras)</option>}
+                    {intrusionCameras.map((camera) => (
+                      <option key={camera.camera_id} value={camera.camera_id}>
+                        {camera.name || camera.camera_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {intrusionRules ? (
+                <>
+                  <label className="inline-check">
+                    <input
+                      type="checkbox"
+                      checked={intrusionRules.schedule.always_active}
+                      onChange={(event) => setIntrusionRules((current) => ({
+                        ...current,
+                        schedule: { ...current.schedule, always_active: event.target.checked },
+                      }))}
+                    />
+                    Always detect (24 hours)
+                  </label>
+                  <div className="form-row">
+                    <label>
+                      Detect from
+                      <input
+                        type="time"
+                        value={intrusionRules.schedule.start_time}
+                        disabled={intrusionRules.schedule.always_active}
+                        onChange={(event) => setIntrusionRules((current) => ({
+                          ...current,
+                          schedule: { ...current.schedule, start_time: event.target.value },
+                        }))}
+                      />
+                    </label>
+                    <label>
+                      Detect until
+                      <input
+                        type="time"
+                        value={intrusionRules.schedule.end_time}
+                        disabled={intrusionRules.schedule.always_active}
+                        onChange={(event) => setIntrusionRules((current) => ({
+                          ...current,
+                          schedule: { ...current.schedule, end_time: event.target.value },
+                        }))}
+                      />
+                    </label>
+                  </div>
+                  <p className="muted">
+                    Scheduled every day · timezone: {intrusionRules.schedule.timezone} (managed by the C# edge app)
+                  </p>
+                  <div className="form-row">
+                    {["Left (X1)", "Top (Y1)", "Right (X2)", "Bottom (Y2)"].map((label, index) => (
+                      <label key={label}>
+                        Zone {label} (%)
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.1"
+                          value={(intrusionZone[index] * 100).toFixed(1)}
+                          onChange={(event) => updateIntrusionZoneCoordinate(index, event.target.value)}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="muted">Loading device intrusion settings…</p>
+              )}
+              {intrusionStatus && <p className="form-message" role="status">{intrusionStatus}</p>}
+              <div>
+                <button className="button primary" type="submit" disabled={!intrusionRules || intrusionBusy || !intrusionMac}>
+                  {intrusionBusy ? "Saving…" : "Save intrusion settings"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {isOwner && (
           <section className="panel beneficiary-panel" id="beneficiaries">
             <div className="panel-heading">
               <div>
@@ -1305,17 +1549,26 @@ function App() {
                   <p className="muted">Already scheduled next cycle: {pendingClasses.join(", ")}</p>
                 )}
                 <div className="classes-grid">
-                  {Object.entries(pricing).map(([name, price]) => (
-                    <label className="class-option" key={name}>
+                  {serviceCatalog.map((service) => {
+                    const grandfathered = activeClassesForPayment.includes(service.service_id);
+                    return (
+                    <label className="class-option" key={service.service_id}>
                       <input
                         type="checkbox"
-                        checked={paymentClasses.includes(name)}
-                        onChange={() => togglePaymentClass(name)}
+                        checked={paymentClasses.includes(service.service_id)}
+                        disabled={!service.available_for_new && !grandfathered}
+                        onChange={() => togglePaymentClass(service.service_id)}
                       />
-                      <span>{name.replaceAll("_", " ")}</span>
-                      <small>INR {Number(price)} / camera / month</small>
+                      <span>{service.display_name}</span>
+                      <small>
+                        INR {Number(service.monthly_price_inr)} / camera / month
+                        {!service.available_for_new && grandfathered ? " · existing plan" : ""}
+                        {!service.enabled_for_new && !grandfathered ? " · retired" : ""}
+                        {service.enabled_for_new && !service.inference_available ? " · not deployed" : ""}
+                      </small>
                     </label>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="price-summary">
                   <span>Estimated monthly renewal</span>
