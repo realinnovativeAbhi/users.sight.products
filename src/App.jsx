@@ -1251,7 +1251,7 @@ function App() {
                 <p className="eyebrow">DETECTION CONFIGURATION</p>
                 <h2>Intrusion zone and schedule</h2>
                 <p className="panel-description">
-                  Settings are saved per edge device and applied by cloud inference. For visual zone drawing, use the live preview in the C# edge app; these fields edit the same normalized rectangle.
+                  Settings are saved per edge device and applied by cloud inference.
                 </p>
               </div>
             </div>
