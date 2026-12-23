@@ -38,6 +38,8 @@ h1, h2 { font-family: Manrope, "Segoe UI", sans-serif; }
 .form-stack { display: grid; gap: 14px; }
 .form-stack label, .beneficiary-form label, .modal-card > label { display: grid; gap: 7px; color: #c1ccdc; font-size: .78rem; font-weight: 600; }
 .form-stack input, .beneficiary-form input, .modal-card select, .filters input, .filters select, .account-picker select { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #2a3a54; border-radius: 8px; outline: none; color: var(--text); background: #0c1524; }
+.form-stack label.inline-check { display: inline-flex; width: fit-content; align-items: center; gap: 9px; }
+.form-stack label.inline-check input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; padding: 0; accent-color: var(--blue); }
 input::placeholder { color: #64748b; }
 input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #638cff20; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -59,7 +61,8 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px #63
 .brand > span:last-child { display: grid; gap: 3px; }
 .brand small { color: #7c8da7; font: 700 .57rem "DM Sans", sans-serif; letter-spacing: .13em; }
 .sidebar-label { margin: 42px 10px 12px; color: #64748b; font-size: .64rem; font-weight: 700; letter-spacing: .13em; }
-.nav-item { display: flex; align-items: center; gap: 12px; margin: 2px 0; padding: 11px 12px; border-radius: 8px; color: #8e9db5; font-size: .81rem; font-weight: 600; }
+.sidebar-nav { display: grid; gap: 4px; }
+.nav-item { display: flex; width: 100%; align-items: center; gap: 12px; margin: 0; padding: 11px 12px; border: 0; border-radius: 8px; color: #8e9db5; background: transparent; font: inherit; font-size: .81rem; font-weight: 600; text-align: left; }
 .nav-item > span { width: 18px; color: #7185a3; font-size: 1.05rem; text-align: center; }
 .nav-item:hover, .nav-item.active { color: #e6ecf7; background: #1a2a43; }
 .nav-item.active > span { color: #81a5ff; }
@@ -174,8 +177,11 @@ td { padding: 11px 9px; border-top: 1px solid #1e2c42; color: #bdc9da; font-size
   .content-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .sidebar { position: static; width: auto; flex-direction: row; align-items: center; padding: 12px 16px; border-right: 0; border-bottom: 1px solid #1d2b40; }
-  .sidebar-label, .sidebar > .nav-item, .sidebar-footer { display: none; }
+  .sidebar { position: sticky; top: 0; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid #1d2b40; }
+  .sidebar-label, .sidebar-footer { display: none; }
+  .sidebar-nav { display: flex; order: 1; width: 100%; gap: 6px; margin: 0; overflow-x: auto; }
+  .nav-item { width: auto; flex: 0 0 auto; padding: 8px 10px; white-space: nowrap; }
+  .nav-item > span { width: auto; }
   .main-content { margin-left: 0; padding: 22px 14px 14px; }
   .page-header { align-items: flex-start; flex-direction: column; }
   .header-actions { width: 100%; justify-content: flex-start; }
