@@ -223,6 +223,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [selectedAccountId, setSelectedAccountId] = useState("");
+  const [activeSection, setActiveSection] = useState("overview");
   const [checkingSession, setCheckingSession] = useState(true);
   const [authError, setAuthError] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -276,6 +277,25 @@ function App() {
   const isOwner =
     Boolean(user && selectedAccountId === user.id) ||
     Boolean(selectedAccount?.is_owner);
+  const sectionTitles = {
+    overview: "Overview",
+    detection: "Detection settings",
+    events: "Event history",
+    account: "Account access",
+  };
+  const sectionDescriptions = {
+    overview: "Review your devices, alerts, and subscription.",
+    detection: "Configure intrusion zones and detection schedules.",
+    events: "Review verified events from the last 30 days.",
+    account: "Manage who can view this account’s devices and activity.",
+  };
+  const activeSectionTitle = sectionTitles[activeSection] || sectionTitles.overview;
+
+  useEffect(() => {
+    if (!isOwner && ["detection", "account"].includes(activeSection)) {
+      setActiveSection("overview");
+    }
+  }, [activeSection, isOwner]);
 
   const devicesForPayment = useMemo(
     () => devices.find((item) => item.mac_address === paymentMac),
@@ -1067,9 +1087,44 @@ function App() {
           <span>VigorVision<small>SECURITY PORTAL</small></span>
         </a>
         <div className="sidebar-label">YOUR WORKSPACE</div>
-        <a className="nav-item active" href="#overview"><span>◈</span> Overview</a>
-        <a className="nav-item" href="#events"><span>▤</span> Event history</a>
-        {isOwner && <a className="nav-item" href="#beneficiaries"><span>◎</span> Account access</a>}
+        <nav className="sidebar-nav" aria-label="Dashboard sections">
+          <button
+            className={`nav-item ${activeSection === "overview" ? "active" : ""}`}
+            type="button"
+            aria-current={activeSection === "overview" ? "page" : undefined}
+            onClick={() => setActiveSection("overview")}
+          >
+            <span>◈</span> Overview
+          </button>
+          {isOwner && (
+            <button
+              className={`nav-item ${activeSection === "detection" ? "active" : ""}`}
+              type="button"
+              aria-current={activeSection === "detection" ? "page" : undefined}
+              onClick={() => setActiveSection("detection")}
+            >
+              <span>⌖</span> Detection settings
+            </button>
+          )}
+          <button
+            className={`nav-item ${activeSection === "events" ? "active" : ""}`}
+            type="button"
+            aria-current={activeSection === "events" ? "page" : undefined}
+            onClick={() => setActiveSection("events")}
+          >
+            <span>▤</span> Event history
+          </button>
+          {isOwner && (
+            <button
+              className={`nav-item ${activeSection === "account" ? "active" : ""}`}
+              type="button"
+              aria-current={activeSection === "account" ? "page" : undefined}
+              onClick={() => setActiveSection("account")}
+            >
+              <span>◎</span> Account access
+            </button>
+          )}
+        </nav>
         <div className="sidebar-footer">
           <div className="user-avatar">
             {(user.name || user.email || "U").slice(0, 1).toUpperCase()}
@@ -1088,9 +1143,10 @@ function App() {
         <header className="page-header">
           <div>
             <p className="eyebrow">CUSTOMER DASHBOARD</p>
-            <h1>Overview</h1>
+            <h1>{activeSectionTitle}</h1>
             <p className="muted">
-              Signed in as {user.name || user.email}. Review your devices and verified activity.
+              Signed in as {user.name || user.email}.{" "}
+              {sectionDescriptions[activeSection] || sectionDescriptions.overview}
             </p>
           </div>
           <div className="header-actions">
@@ -1174,19 +1230,21 @@ function App() {
           </section>
         )}
 
-        <section className="metrics-grid" id="overview">
-          <Metric label="Events · last 30 days" value={events.length} detail="Verified detections" />
-          <Metric label="Registered devices" value={devices.length} detail="Edge devices on this account" tone="green" />
-          <Metric label="Unread notifications" value={unreadCount} detail="Account alerts" tone="violet" />
-          <Metric
-            label="Subscription"
-            value={isOwner ? String(accountSubscription?.status || "checking").toUpperCase() : "VIEW ONLY"}
-            detail={isOwner && accountSubscription?.expires_at ? `Through ${new Date(accountSubscription.expires_at).toLocaleDateString()}` : "Persistent session · up to one year"}
-            tone={inactiveSubscription ? "amber" : "blue"}
-          />
-        </section>
+        {activeSection === "overview" && (
+          <section className="metrics-grid" id="overview">
+            <Metric label="Events · last 30 days" value={events.length} detail="Verified detections" />
+            <Metric label="Registered devices" value={devices.length} detail="Edge devices on this account" tone="green" />
+            <Metric label="Unread notifications" value={unreadCount} detail="Account alerts" tone="violet" />
+            <Metric
+              label="Subscription"
+              value={isOwner ? String(accountSubscription?.status || "checking").toUpperCase() : "VIEW ONLY"}
+              detail={isOwner && accountSubscription?.expires_at ? `Through ${new Date(accountSubscription.expires_at).toLocaleDateString()}` : "Persistent session · up to one year"}
+              tone={inactiveSubscription ? "amber" : "blue"}
+            />
+          </section>
+        )}
 
-        {isOwner && (
+        {isOwner && activeSection === "detection" && (
           <section className="panel" id="intrusion-settings">
             <div className="panel-heading">
               <div>
@@ -1302,7 +1360,7 @@ function App() {
           </section>
         )}
 
-        {isOwner && (
+        {isOwner && activeSection === "account" && (
           <section className="panel beneficiary-panel" id="beneficiaries">
             <div className="panel-heading">
               <div>
@@ -1344,6 +1402,7 @@ function App() {
           </section>
         )}
 
+        {activeSection === "overview" && (
         <section className="content-grid">
           <article className="panel">
             <div className="panel-heading">
@@ -1451,74 +1510,77 @@ function App() {
             </div>
           </article>
         </section>
+        )}
 
-        <section className="panel event-panel" id="events">
-          <div className="panel-heading event-heading">
-            <div>
-              <p className="eyebrow">AUDIT HISTORY</p>
-              <h2>Event history · last 30 days</h2>
-              <p className="panel-description">Events are scoped to the selected account.</p>
+        {activeSection === "events" && (
+          <section className="panel event-panel" id="events">
+            <div className="panel-heading event-heading">
+              <div>
+                <p className="eyebrow">AUDIT HISTORY</p>
+                <h2>Event history · last 30 days</h2>
+                <p className="panel-description">Events are scoped to the selected account.</p>
+              </div>
+              <div className="filters">
+                <select value={macFilterInput} onChange={(event) => setMacFilterInput(event.target.value)} aria-label="Filter by device">
+                  <option value="">All devices</option>
+                  {devices.map((device) => (
+                    <option value={device.mac_address} key={device.mac_address}>
+                      {device.device_name} ({device.mac_address})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={classFilterInput}
+                  onChange={(event) => setClassFilterInput(event.target.value)}
+                  onKeyDown={(event) => { if (event.key === "Enter") applyEventFilters(); }}
+                  placeholder="Filter threat class"
+                  aria-label="Filter by threat class"
+                />
+                <button className="button primary compact" type="button" onClick={applyEventFilters}>
+                  Apply
+                </button>
+              </div>
             </div>
-            <div className="filters">
-              <select value={macFilterInput} onChange={(event) => setMacFilterInput(event.target.value)} aria-label="Filter by device">
-                <option value="">All devices</option>
-                {devices.map((device) => (
-                  <option value={device.mac_address} key={device.mac_address}>
-                    {device.device_name} ({device.mac_address})
-                  </option>
-                ))}
-              </select>
-              <input
-                value={classFilterInput}
-                onChange={(event) => setClassFilterInput(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") applyEventFilters(); }}
-                placeholder="Filter threat class"
-                aria-label="Filter by threat class"
-              />
-              <button className="button primary compact" type="button" onClick={applyEventFilters}>
-                Apply
-              </button>
-            </div>
-          </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date / time</th><th>Device</th><th>Camera</th><th>Threat class</th>
-                  <th>Confidence</th><th>Evidence</th><th>Overview</th>
-                </tr>
-              </thead>
-              <tbody>
-                {events.map((event) => (
-                  <tr key={event.id || event.alert_id}>
-                    <td>{formatDate(event.created_at)}</td>
-                    <td>{event.mac_address || "—"}</td>
-                    <td>{event.camera_id || "—"}</td>
-                    <td><span className="threat-label">{event.threat_class || "—"}</span></td>
-                    <td>{Number(event.confidence || 0).toFixed(0)}%</td>
-                    <td className="evidence-actions">
-                      {(event.crop_url || event.snapshot_url) && (
-                        <button className="text-button" type="button" onClick={() => openMedia(event.crop_url || event.snapshot_url, "image", `${event.threat_class} · ${event.camera_id}`, event.overview)}>
-                          View frame
-                        </button>
-                      )}
-                      {event.video_url && (
-                        <button className="text-button" type="button" onClick={() => openMedia(event.video_url, "video", `Video buffer · ${event.camera_id}`, event.overview)}>
-                          Play clip
-                        </button>
-                      )}
-                      {!event.crop_url && !event.snapshot_url && !event.video_url && "—"}
-                    </td>
-                    <td className="overview-cell">{event.overview || "—"}</td>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date / time</th><th>Device</th><th>Camera</th><th>Threat class</th>
+                    <th>Confidence</th><th>Evidence</th><th>Overview</th>
                   </tr>
-                ))}
-                {!events.length && (
-                  <tr><td className="empty-cell" colSpan="7">No events match these filters in the last 30 days.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody>
+                  {events.map((event) => (
+                    <tr key={event.id || event.alert_id}>
+                      <td>{formatDate(event.created_at)}</td>
+                      <td>{event.mac_address || "—"}</td>
+                      <td>{event.camera_id || "—"}</td>
+                      <td><span className="threat-label">{event.threat_class || "—"}</span></td>
+                      <td>{Number(event.confidence || 0).toFixed(0)}%</td>
+                      <td className="evidence-actions">
+                        {(event.crop_url || event.snapshot_url) && (
+                          <button className="text-button" type="button" onClick={() => openMedia(event.crop_url || event.snapshot_url, "image", `${event.threat_class} · ${event.camera_id}`, event.overview)}>
+                            View frame
+                          </button>
+                        )}
+                        {event.video_url && (
+                          <button className="text-button" type="button" onClick={() => openMedia(event.video_url, "video", `Video buffer · ${event.camera_id}`, event.overview)}>
+                            Play clip
+                          </button>
+                        )}
+                        {!event.crop_url && !event.snapshot_url && !event.video_url && "—"}
+                      </td>
+                      <td className="overview-cell">{event.overview || "—"}</td>
+                    </tr>
+                  ))}
+                  {!events.length && (
+                    <tr><td className="empty-cell" colSpan="7">No events match these filters in the last 30 days.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
         <footer className="page-footer">VigorVision · Account activity and subscription status are verified by the backend.</footer>
       </main>
 
