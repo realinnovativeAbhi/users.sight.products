@@ -1329,7 +1329,7 @@ function App() {
                     </label>
                   </div>
                   <p className="muted">
-                    Scheduled every day · timezone: {intrusionRules.schedule.timezone} (managed by the C# edge app)
+                    Scheduled every day · timezone: {intrusionRules.schedule.timezone}
                   </p>
                   <div className="form-row">
                     {["Left (X1)", "Top (Y1)", "Right (X2)", "Bottom (Y2)"].map((label, index) => (
