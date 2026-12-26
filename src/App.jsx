@@ -602,7 +602,11 @@ function App() {
       .then(async ([pricingData, session]) => {
         if (!active) return;
         setPricing(pricingData.class_pricing_inr || {});
-        setServiceCatalog(pricingData.services || []);
+        setServiceCatalog(
+          (pricingData.services || []).filter((service) =>
+            !["truck_entry", "truck_exit"].includes(service.service_id)
+          )
+        );
         if (session.user?.role === "admin") {
           await api("/api/auth/logout", { method: "POST" }).catch(() => {});
           throw new Error(
