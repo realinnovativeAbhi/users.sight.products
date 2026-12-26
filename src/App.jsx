@@ -657,7 +657,7 @@ function App() {
   useEffect(() => {
     if (!user || !selectedAccountId) return undefined;
     refreshDashboard();
-    const interval = window.setInterval(refreshDashboard, 30000);
+    const interval = window.setInterval(refreshDashboard, 300);
     return () => window.clearInterval(interval);
   }, [user, selectedAccountId, refreshDashboard]);
 
@@ -677,7 +677,7 @@ function App() {
         reconnectTimer = null;
         connect();
       }, reconnectDelay);
-      reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+      reconnectDelay = Math.min(reconnectDelay * 2, 3000);
     }
 
     function connect() {
@@ -1170,7 +1170,7 @@ function App() {
               </label>
             )}
             <span className={`live-indicator ${realtimeStatus !== "live" ? "offline" : ""}`}>
-              <i /> {refreshing ? "Refreshing…" : realtimeStatus === "live" ? "Live alerts connected" : "Reconnecting · sync every 30s"}
+              <i /> {refreshing ? "Refreshing…" : realtimeStatus === "live" ? "Live alerts connected" : "Reconnecting · sync every 3s"}
             </span>
             <button className="button secondary" onClick={refreshDashboard} type="button" disabled={refreshing}>
               Refresh
@@ -1251,7 +1251,7 @@ function App() {
                 <p className="eyebrow">DETECTION CONFIGURATION</p>
                 <h2>Intrusion zone and schedule</h2>
                 <p className="panel-description">
-                  Settings are saved per edge device and applied by cloud inference.
+                  Settings are saved per edge device and applied by cloud inference. For visual zone drawing, use the live preview in the C# edge app; these fields edit the same normalized rectangle.
                 </p>
               </div>
             </div>
@@ -1329,7 +1329,7 @@ function App() {
                     </label>
                   </div>
                   <p className="muted">
-                    Scheduled every day · timezone: {intrusionRules.schedule.timezone}
+                    Scheduled every day · timezone: {intrusionRules.schedule.timezone} (managed by the C# edge app)
                   </p>
                   <div className="form-row">
                     {["Left (X1)", "Top (Y1)", "Right (X2)", "Bottom (Y2)"].map((label, index) => (
@@ -1637,8 +1637,8 @@ function App() {
                   <strong>INR {monthlyTotal.toFixed(2)}</strong>
                 </div>
                 <p className="muted">
-                  Additions are prorated for the remaining paid period; removals apply at renewal.
-                  The backend activates classes only after it verifies payment.
+                  Editing an active plan keeps the current paid classes until the period ends.
+                  The existing autopay is cancelled and a new mandate must be authorized; the next charge is scheduled from the new period start.
                 </p>
                 {paymentMessage && <p className="form-message" role="status">{paymentMessage}</p>}
                 <button className="button primary full" type="button" onClick={beginCheckoutReview}>
@@ -1659,10 +1659,10 @@ function App() {
             </div>
             <p><strong>Paid active classes:</strong> {activeClassesForPayment.join(", ") || "None"}</p>
             <p><strong>Selected plan:</strong> {reviewPlan.selected.join(", ")}</p>
-            {selectedAdditions.length > 0 && <p><strong>New classes:</strong> {selectedAdditions.join(", ")}. They activate after payment verification.</p>}
-            {selectedRemovals.length > 0 && <p><strong>Removed classes:</strong> {selectedRemovals.join(", ")}. They remain active through the paid expiry; no immediate refund is issued.</p>}
+            {selectedAdditions.length > 0 && <p><strong>New classes:</strong> {selectedAdditions.join(", ")}. They are scheduled for the next paid period.</p>}
+            {selectedRemovals.length > 0 && <p><strong>Removed classes:</strong> {selectedRemovals.join(", ")}. They remain active through the paid expiry.</p>}
             <p><strong>Monthly renewal:</strong> INR {monthlyTotal.toFixed(2)}</p>
-            <p className="muted">Razorpay hosted checkout handles payment. The app cannot declare payment successful.</p>
+            <p className="muted">Editing cancels the existing autopay. Authorize the new Razorpay mandate; payment is scheduled for the next period, not charged immediately for an active-month edit.</p>
             {paymentMessage && <p className="form-message" role="status">{paymentMessage}</p>}
             <div className="modal-actions">
               <button className="button secondary" type="button" disabled={paymentBusy} onClick={() => setReviewPlan(null)}>Go back</button>
